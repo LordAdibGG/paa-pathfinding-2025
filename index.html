@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Courier — Pathfinding Visualizer</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=JetBrains+Mono:wght@300;400;600&family=Syne:wght@400;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  
+  <!-- Google Maps JS API (opsional) — isi API key di config/map-config.js GOOGLE_MAPS_API_KEY
+       Jika kosong, aplikasi otomatis fallback ke OSRM (OpenStreetMap). -->
+</head>
+<body>
+
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <div class="bg-grid" aria-hidden="true"></div>
+
+  <header class="app-header">
+    <div class="header-left">
+      <div class="logo-mark" aria-hidden="true">
+        <span class="logo-hex">⬡</span>
+      </div>
+      <div class="header-title">
+        <h1 class="title-main">SMART COURIER</h1>
+        <p class="title-sub">Pathfinding Visualizer &mdash; PAA 2025</p>
+      </div>
+    </div>
+
+    <div class="header-center" aria-hidden="true">
+      <div class="status-beacon">
+        <span class="beacon-dot"></span>
+        <span class="beacon-label" id="system-status">SYSTEM READY</span>
+      </div>
+    </div>
+
+    <div class="header-right">
+      <nav class="mode-tabs" role="tablist" aria-label="Mode navigasi">
+        <button
+          class="tab-btn active"
+          role="tab"
+          aria-selected="true"
+          aria-controls="panel-manual"
+          id="tab-manual"
+          data-mode="manual"
+        >
+          <span class="tab-icon">⊞</span>
+          <span>Grid Mode</span>
+        </button>
+        <button
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          aria-controls="panel-map"
+          id="tab-map"
+          data-mode="map"
+        >
+          <span class="tab-icon">◎</span>
+          <span>Real Map</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="app-main">
+
+    <section
+      class="mode-panel active"
+      id="panel-manual"
+      role="tabpanel"
+      aria-labelledby="tab-manual"
+    >
+
+      <aside class="sidebar sidebar-left">
+
+        <div class="sidebar-block">
+          <h2 class="sidebar-heading">
+            <span class="heading-line"></span>
+            ALGORITHM
+          </h2>
+          <div class="algo-selector" role="group" aria-label="Pilih algoritma">
+            <label class="algo-card active" data-algo="astar">
+              <input type="radio" name="algorithm" value="astar" checked />
+              <span class="algo-name">A<sup>*</sup></span>
+              <span class="algo-desc">Heuristic optimal</span>
+              <span class="algo-badge">RECOMMENDED</span>
+            </label>
+            <label class="algo-card" data-algo="dijkstra">
+              <input type="radio" name="algorithm" value="dijkstra" />
+              <span class="algo-name">Dijkstra</span>
+              <span class="algo-desc">Guaranteed shortest</span>
+            </label>
+            <label class="algo-card" data-algo="bfs">
+              <input type="radio" name="algorithm" value="bfs" />
+              <span class="algo-name">BFS</span>
+              <span class="algo-desc">Unweighted uniform</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="sidebar-block">
+          <h2 class="sidebar-heading">
+            <span class="heading-line"></span>
+            CONTROLS
+          </h2>
+          <div class="control-buttons">
+            <button class="btn btn-primary" id="btn-start" aria-label="Mulai visualisasi">
+              <span class="btn-icon">▶</span>
+              <span class="btn-label">START</span>
+              <span class="btn-glow"></span>
+            </button>
+            <button class="btn btn-secondary" id="btn-randomize" aria-label="Acak ulang grid">
+              <span class="btn-icon">⟳</span>
+              <span class="btn-label">RANDOMIZE</span>
+            </button>
+            <button class="btn btn-ghost" id="btn-reset" aria-label="Reset grid">
+              <span class="btn-icon">✕</span>
+              <span class="btn-label">RESET</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="sidebar-block">
+          <h2 class="sidebar-heading">
+            <span class="heading-line"></span>
+            SPEED
+          </h2>
+          <div class="speed-control">
+            <span class="speed-label">SLOW</span>
+            <input
+              type="range"
+              id="speed-slider"
+              min="1"
+              max="5"
+              value="3"
+              class="slider"
+              aria-label="Kecepatan animasi"
+            />
+            <span class="speed-label">FAST</span>
+          </div>
+          <div class="speed-value" id="speed-display">NORMAL</div>
+        </div>
+
+        <div class="sidebar-block">
+          <h2 class="sidebar-heading">
+            <span class="heading-line"></span>
+            LEGEND
+          </h2>
+          <div class="legend-grid">
+            <div class="legend-item">
+              <span class="legend-dot source"></span>
+              <span>Source</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-dot destination"></span>
+              <span>Destination</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-dot wall"></span>
+              <span>Wall</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-dot frontier"></span>
+              <span>Frontier</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-dot visited"></span>
+              <span>Visited</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-dot path"></span>
+              <span>Final Path</span>
+            </div>
+          </div>
+        </div>
+
+      </aside>
+
+      <div class="canvas-area">
+        <div class="canvas-wrapper">
+
+          <span class="corner corner-tl" aria-hidden="true"></span>
+          <span class="corner corner-tr" aria-hidden="true"></span>
+          <span class="corner corner-bl" aria-hidden="true"></span>
+          <span class="corner corner-br" aria-hidden="true"></span>
+
+          <div class="canvas-label canvas-label-top" aria-hidden="true">
+            GRID 25 × 25 — PATHFINDING SIMULATION
+          </div>
+
+          <canvas
+            id="grid-canvas"
+            width="500"
+            height="500"
+            aria-label="Grid visualisasi pathfinding 25x25"
+            role="img"
+          ></canvas>
+
+          <div class="canvas-overlay-info" id="overlay-info" aria-live="polite">
+            <span id="overlay-text">SELECT ALGORITHM → PRESS START</span>
+          </div>
+        </div>
+      </div>
+
+      <aside class="sidebar sidebar-right">
+
+        <div class="sidebar-block">
+          <h2 class="sidebar-heading">
+            <span class="heading-line"></span>
+            STATISTICS
+          </h2>
+          <div class="stats-grid">
+            <div class="stat-card" id="stat-algo">
+              <span class="stat-label">ALGORITHM</span>
+              <span class="stat-value" id="val-algo">—</span>
+            </div>
+            <div class="stat-card" id="stat-time">
+              <span class="stat-label">EXEC TIME</span>
+              <span class="stat-value" id="val-time">—</span>
+              <span class="stat-unit">ms</span>
+            </div>
+            <div class="stat-card" id="stat-nodes">
+              <span class="stat-label">NODES EXPLORED</span>
+              <span class="stat-value" id="val-nodes">—</span>
+            </div>
+            <div class="stat-card" id="stat-path">
+              <span class="stat-label">PATH LENGTH</span>
+              <span class="stat-value" id="val-path">—</span>
+              <span class="stat-unit">steps</span>
+            </div>
+            <div class="stat-card stat-wide" id="stat-complexity">
+              <span class="stat-label">TIME COMPLEXITY</span>
+              <span class="stat-value mono" id="val-complexity">—</span>
+            </div>
+            <div class="stat-card stat-wide" id="stat-space">
+              <span class="stat-label">SPACE COMPLEXITY</span>
+              <span class="stat-value mono" id="val-space">—</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="sidebar-block">
+          <h2 class="sidebar-heading">
+            <span class="heading-line"></span>
+            COMPARISON TABLE
+          </h2>
+          <div class="table-wrapper">
+            <table class="comparison-table" aria-label="Tabel perbandingan algoritma">
+              <thead>
+                <tr>
+                  <th scope="col">Algo</th>
+                  <th scope="col">Nodes</th>
+                  <th scope="col">Path</th>
+                  <th scope="col">Time</th>
+                </tr>
+              </thead>
+              <tbody id="comparison-tbody">
+                <tr class="empty-row">
+                  <td colspan="4">Run algorithms to compare</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="sidebar-block">
+          <h2 class="sidebar-heading">
+            <span class="heading-line"></span>
+            COURIER LOG
+          </h2>
+          <div class="log-terminal" id="log-terminal" aria-live="polite" aria-label="Log aktivitas kurir">
+            <div class="log-line">
+              <span class="log-time">00:00</span>
+              <span class="log-msg">System initialized.</span>
+            </div>
+            <div class="log-line">
+              <span class="log-time">00:00</span>
+              <span class="log-msg">Awaiting dispatch order...</span>
+            </div>
+          </div>
+        </div>
+
+      </aside>
+
+    </section>
+
+    <section
+      class="mode-panel"
+      id="panel-map"
+      role="tabpanel"
+      aria-labelledby="tab-map"
+    >
+      <div id="rmap-root" style="height:100%;width:100%;"></div>
+    </section>
+
+  </main>
+
+  <footer class="app-footer" aria-label="Informasi project">
+    <span class="footer-item">
+      <span class="footer-dot"></span>
+      Perancangan &amp; Analisis Algoritma
+    </span>
+    <span class="footer-sep" aria-hidden="true">◆</span>
+    <span class="footer-item">CPMK061 · CPMK062 · CPMK063 · CPMK064</span>
+    <span class="footer-sep" aria-hidden="true">◆</span>
+    <span class="footer-item" id="footer-clock" aria-live="polite"></span>
+  </footer>
+
+  <script type="module" src="script.js"></script>
+
+</body>
+</html>
